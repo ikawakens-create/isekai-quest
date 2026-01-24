@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ココミのいせかい・けいさんクエスト Ver20.1</title>
+<style>
+  /* --- 基本設定 --- */
+  :root { --primary: #f1c40f; --accent: #e67e22; --bg: #2c3e50; --panel: #34495e; --text: #ecf0f1; --gold: #ffd700; --good: #2ecc71; --bad: #e74c3c; --rainbow: linear-gradient(45deg, #ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff); }
+  body { font-family: "Hiragino Kaku Gothic ProN", sans-serif; background: var(--bg); color: var(--text); margin: 0; height: 100vh; overflow: hidden; display: flex; justify-content: center; align-items: center; user-select: none; -webkit-tap-highlight-color: transparent; }
+  #app-container { width: 100%; max-width: 480px; height: 100%; max-height: 850px; background: var(--panel); display: flex; flex-direction: column; position: relative; box-shadow: 0 0 20px rgba(0,0,0,0.5); overflow: hidden; }
+  .bg-layer { position: absolute; top:0; left:0; width:100%; height:100%; z-index:-1; background-size: cover; background-position: center; transition: background-image 0.5s; }
+  .hidden { display: none !important; }
+  .screen { padding: 15px; height: 100%; box-sizing: border-box; overflow-y: auto; text-align: center; display: flex; flex-direction: column; position: relative; z-index: 1;}
+  .btn { background: var(--primary); color: #c0392b; border: none; border-radius: 50px; padding: 12px; font-size: 1.1rem; font-weight: bold; cursor: pointer; box-shadow: 0 4px 0 #c27c0e; width: 80%; margin: 10px auto; display: block; }
+  .btn:active { transform: translateY(4px); box-shadow: none; }
+  .btn-menu { flex:1; margin:0 5px; font-size:0.8rem; padding:8px; }
+  img { object-fit: contain; } 
+
+  /* --- マップ画面 --- */
+  .map-container { flex: 1; position: relative; margin-bottom: 10px; border-radius: 10px; overflow: hidden; box-shadow: inset 0 0 20px rgba(0,0,0,0.5); background:#333; }
+  .stage-point { position: absolute; width: 40px; height: 40px; background: rgba(255,255,255,0.5); border-radius: 50%; border: 2px solid white; transform: translate(-50%, -50%); cursor: pointer; z-index: 2; transition: 0.3s; display:flex; justify-content:center; align-items:center; color:#333; font-weight:bold; }
+  .stage-point.cleared { background: var(--good); border-color: var(--gold); color:white; }
+  .stage-point.locked { background: #555; border-color: #333; pointer-events: none; color:#888; }
+  .stage-point.boss { width: 50px; height: 50px; border: 3px solid var(--bad); font-size:1.2rem; }
+  
+  #map-player { position: absolute; width: 80px; height: 80px; z-index: 5; transition: top 1s cubic-bezier(0.455, 0.03, 0.515, 0.955), left 1s cubic-bezier(0.455, 0.03, 0.515, 0.955); transform: translate(-50%, -80%); pointer-events: none; filter: drop-shadow(0 5px 5px rgba(0,0,0,0.5)); }
+  .map-player-img { width: 100%; height:100%; animation: hop 0.5s infinite alternate; }
+  @keyframes hop { from{transform:translateY(0);} to{transform:translateY(-5px);} }
+
+  #stage-info-modal { position: absolute; bottom: -100%; left: 0; width: 100%; height: 260px; background: rgba(0,0,0,0.95); border-top: 4px solid var(--primary); z-index: 20; transition: bottom 0.3s; display: flex; flex-direction: column; align-items: center; justify-content: center; color: white; }
+  .stage-info-content { display: flex; align-items: center; gap: 20px; width: 90%; }
+  .stage-info-text { text-align: left; flex: 1; }
+
+  /* --- ★バトル画面 (UI強化版) --- */
+  .battle-stage { display: flex; justify-content: space-between; align-items: flex-end; height: 220px; margin-bottom: 10px; position:relative; padding: 0 10px; }
+  .hero-container { position: relative; width: 120px; text-align: center; }
+  .pet-container { position: absolute; bottom: 10px; left: -20px; width: 70px; height: 70px; animation: float 3s infinite ease-in-out; z-index: 5; }
+  .pet-img { width: 100%; height: 100%; transition: 0.5s; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5)); }
+  
+  .enemy-side { width: 160px; position: relative; display:flex; flex-direction:column; justify-content:flex-end; align-items: center; }
+  .enemy-hp-bar { width: 100%; height: 15px; background: #333; border-radius: 10px; border: 2px solid #fff; overflow: hidden; margin-top: 5px; position: relative; }
+  .hp-fill { height: 100%; background: linear-gradient(90deg, #e74c3c, #c0392b); transition: width 0.3s; }
+  .enemy-bubble { position: absolute; top: -40px; right: -10px; background: #fff; color: #333; padding: 5px 15px; border-radius: 20px; font-size: 0.9rem; font-weight: bold; opacity: 0; transition: opacity 0.2s; white-space: nowrap; z-index: 10; box-shadow: 2px 2px 5px rgba(0,0,0,0.3); }
+  .enemy-bubble::after { content:''; position:absolute; bottom:-10px; left:20px; border:10px solid transparent; border-top-color:#fff; }
+
+  /* ★攻撃エフェクト画像 */
+  .hit-effect-img { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0); width: 150px; height: 150px; z-index: 100; pointer-events: none; opacity: 0; }
+  .effect-active { animation: hitAnim 0.3s forwards; }
+  @keyframes hitAnim { 0%{transform:translate(-50%,-50%) scale(0.5); opacity:1;} 50%{transform:translate(-50%,-50%) scale(1.8); opacity:1;} 100%{transform:translate(-50%,-50%) scale(2); opacity:0;} }
+
+  /* ★ダメージポップアップ */
+  .damage-popup { position: absolute; color: #e74c3c; font-size: 3rem; font-weight: 900; text-shadow: 2px 2px 0 #fff; animation: popUp 0.8s forwards; z-index: 60; pointer-events: none; font-family: "Arial Black", sans-serif; }
+  .critical-popup { position: absolute; color: #ffeb3b; font-size: 4.5rem; font-weight: 900; font-family: "Arial Black", sans-serif; text-shadow: 4px 4px 0 #e67e22, -2px -2px 0 #fff; animation: critAnim 0.6s forwards; z-index: 102; pointer-events: none; white-space: nowrap; }
+  
+  @keyframes popUp { 0%{transform:translate(-50%, 0) scale(0.5); opacity:0;} 50%{transform:translate(-50%, -50px) scale(1.5); opacity:1;} 100%{transform:translate(-50%, -80px) scale(1); opacity:0;} }
+  @keyframes critAnim { 0%{transform:translate(-50%, 0) scale(0) rotate(-10deg); opacity: 0;} 50%{transform:translate(-50%, -100%) scale(1.5) rotate(0deg); opacity: 1;} 100%{transform:translate(-50%, -50%) scale(1.0) rotate(0deg); opacity: 0;} }
+  
+  .damage-flash { animation: flashRed 0.3s; }
+  @keyframes flashRed { 0%, 100% { box-shadow: inset 0 0 0 0 rgba(255,0,0,0); } 50% { box-shadow: inset 0 0 50px 20px rgba(255,0,0,0.5); background-color: rgba(255,0,0,0.1); } }
+  
+  .enemy-attack-motion { animation: enemyAtk 0.2s; }
+  @keyframes enemyAtk { 0% { transform: translate(0, 0); } 50% { transform: translate(-30px, 10px) scale(1.2); } 100% { transform: translate(0, 0); } }
+
+  .problem-area { background: rgba(0,0,0,0.8); padding: 10px; border-radius: 15px; min-height: 70px; display:flex; flex-direction:column; align-items:center; justify-content:center; margin-bottom: 5px; border: 2px solid rgba(255,255,255,0.3); box-shadow: 0 5px 15px rgba(0,0,0,0.5); }
+  .problem-text { font-size: 2rem; font-weight: 900; line-height: 1.2; text-shadow: 2px 2px 0 #000; font-family: "Arial Black", sans-serif; letter-spacing: 2px; }
+  .input-display { background: #fff; color: #333; height: 50px; border-radius: 10px; font-size: 2rem; margin: 5px 0 10px; border: 4px solid #bdc3c7; font-weight:bold; line-height:50px; text-align:right; padding-right:15px; font-family: "Courier New", monospace; box-shadow: inset 2px 2px 5px rgba(0,0,0,0.2); }
+  
+  /* ★ボタン配置とデザイン */
+  .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; flex:1; padding-bottom: 10px; }
+  .key { background: linear-gradient(to bottom, #f9f9f9, #bdc3c7); border: none; padding: 15px 0; border-radius: 15px; color: #2c3e50; font-weight: 900; font-size: 2rem; box-shadow: 0 6px 0 #7f8c8d; cursor: pointer; transition: transform 0.05s, box-shadow 0.05s; }
+  .key:active { transform: translateY(6px); box-shadow: 0 0 0 #7f8c8d; }
+  .key-clear { background: linear-gradient(to bottom, #e74c3c, #c0392b); color: white; box-shadow: 0 6px 0 #922b21; }
+  .key-clear:active { box-shadow: 0 0 0 #922b21; }
+  .key-zero { grid-column: 2; }
+
+  /* --- ガチャ --- */
+  .gacha-machine { background: #e74c3c; width: 220px; height: 320px; border-radius: 20px; border: 6px solid #c0392b; position: relative; display: flex; flex-direction: column; align-items: center; margin: 20px auto; box-shadow: 0 10px 20px rgba(0,0,0,0.5); z-index: 10; }
+  .gacha-window { width: 180px; height: 180px; background: #ecf0f1; border-radius: 50%; margin-top: 15px; border: 8px solid #bdc3c7; overflow: hidden; position: relative; }
+  .gacha-capsules { width: 100%; height: 100%; background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.8), rgba(135,206,235,0.5)); }
+  .gacha-handle { width: 80px; height: 80px; background: #bdc3c7; border-radius: 50%; border: 4px solid #7f8c8d; margin-top: auto; margin-bottom: 15px; display:flex; justify-content:center; align-items:center; cursor:pointer; }
+  .gacha-knob { width: 20px; height: 60px; background: #f1c40f; border-radius: 5px; border: 2px solid #f39c12; transition: 0.5s; }
+  #gacha-effect-layer { position: absolute; top:0; left:0; width:100%; height:100%; pointer-events:none; overflow:hidden; z-index: 20; }
+  .flash-bg { width: 100%; height: 100%; position: absolute; opacity: 0; }
+  .flash-red { background: red; animation: flash 0.2s 3; }
+  .flash-rainbow { background: var(--rainbow); animation: flash 0.1s 10; opacity: 0.5; }
+  .cutin-box { position: absolute; bottom: 0; left: -100%; width: 100%; height: 150px; background: rgba(0,0,0,0.9); display: flex; align-items: center; border-top: 4px solid white; transition: left 0.2s; z-index: 30; }
+  .cutin-face { font-size: 5rem; margin: 0 20px; }
+  .cutin-msg { font-size: 2rem; font-weight: bold; color: white; font-style: italic; }
+  .cutin-active { left: 0; }
+  #gacha-result-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.95); z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .result-card { background: white; color: #333; padding: 20px; border-radius: 20px; width: 80%; border: 6px solid #bdc3c7; text-align: center; animation: popIn 0.5s; }
+  .result-card.rank-s { border-color: gold; box-shadow: 0 0 30px gold; background: #fffbf0; }
+  
+  /* その他 */
+  .zukan-grid, .shop-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 10px; }
+  .shop-grid { grid-template-columns: 1fr 1fr; }
+  .zukan-item, .shop-item { background: rgba(255,255,255,0.1); border-radius: 10px; padding: 5px; font-size: 0.65rem; }
+  .stamp-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin: 10px 0; }
+  .stamp-circle { width: 40px; height: 40px; border: 2px solid #ccc; border-radius: 50%; display: flex; justify-content: center; align-items: center; }
+  .stamp-circle.done { background: var(--good); color: white; border-color: var(--gold); }
+  
+  #cutin-overlay, #drop-overlay, #levelup-overlay, #login-overlay, #pet-select-overlay, #guide-overlay { position: absolute; top:0; left:0; width:100%; height:100%; z-index:200; background:rgba(0,0,0,0.9); display:flex; flex-direction:column; justify-content:center; align-items:center; }
+  .pet-select-container { display: flex; gap: 10px; margin-top: 20px; width: 95%; justify-content: center; }
+  .pet-choice { background: rgba(255,255,255,0.1); padding: 10px; border-radius: 15px; border: 3px solid transparent; cursor: pointer; text-align: center; flex: 1; max-width: 100px; }
+  .pet-choice img { width: 100%; height: auto; margin-bottom: 5px; }
+  .pet-choice:hover { background: rgba(255,255,255,0.3); border-color: var(--primary); transform: scale(1.05); }
+  .guide-card { background: #fff; color:#333; padding:20px; border-radius:15px; width:85%; max-width:350px; border: 4px solid var(--good); text-align:center; position:relative; }
+  .guide-penta { width: 80px; position: absolute; top: -50px; left: 50%; transform: translateX(-50%); }
+  .guide-example { background: #eee; padding: 10px; margin: 10px 0; border-radius: 10px; font-weight: bold; font-size: 1.2rem; color: var(--bg); border: 2px dashed #ccc; }
+
+  @keyframes float { 0%,100%{transform:translateY(0);} 50%{transform:translateY(-8px);} }
+  @keyframes flash { 0%,100%{opacity:0} 50%{opacity:0.6} }
+  @keyframes popIn { 0%{transform:scale(0);} 80%{transform:scale(1.1);} 100%{transform:scale(1);} }
+</style>
+<script>
+window.addEventListener('error', function(e) {
+  if (e.target.tagName && e.target.tagName.toLowerCase() === 'img') {
+    e.target.style.visibility = 'visible'; 
+    const name = e.target.getAttribute('src').split('/').pop();
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 100 100"><rect width="100%" height="100%" fill="#555" stroke="#fff" stroke-width="2"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="#fff" font-size="12">${name}</text></svg>`;
+    e.target.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  }
+}, true);
+</script>
+</head>
+<body onload="GameApp.init()">
+
+<script>
+const GameData = {
+  mapPixel: 'party_mini.png', 
+  pets: [
+    [{ level: 1, name: "あかいタマゴ", image: "pet_0_1.png" }, { level: 5, name: "ベビドラ", image: "pet_0_2.png" }, { level: 15, name: "レッドラ", image: "pet_0_3.png" }, { level: 30, name: "フレアカイザー", image: "pet_0_4.png" }],
+    [{ level: 1, name: "あおいタマゴ", image: "pet_1_1.png" }, { level: 5, name: "プルル", image: "pet_1_2.png" }, { level: 15, name: "フェンリル", image: "pet_1_3.png" }, { level: 30, name: "シリウス", image: "pet_1_4.png" }],
+    [{ level: 1, name: "みどりのタマゴ", image: "pet_2_1.png" }, { level: 5, name: "タネまる", image: "pet_2_2.png" }, { level: 15, name: "リーフン", image: "pet_2_3.png" }, { level: 30, name: "エルドラン", image: "pet_2_4.png" }]
+  ],
+  monsters: [ {id:'m1',name:'スライム',type:'mob'}, {id:'m2',name:'ゴブリン',type:'mob'}, {id:'m3',name:'コウモリ',type:'mob'}, {id:'m4',name:'キノコ',type:'rare',world:'w12'}, {id:'m5',name:'ミミック',type:'rare',world:'w7'}, {id:'m6',name:'ゴーレム',type:'mob'}, {id:'m7',name:'ゆうれい',type:'mob'}, {id:'m8',name:'きかいへいし',type:'rare',world:'w11'}, {id:'m9',name:'ドラゴン',type:'mob'}, {id:'m10',name:'きゅうまおう',type:'super_rare',world:'w13'}, {id:'m11',name:'ろくろっくび',type:'mob'}, {id:'m12',name:'ドラキュラ',type:'rare',world:'w9'}, {id:'m13',name:'アンコウ',type:'rare',world:'w2'}, {id:'m14',name:'あおおに',type:'rare',world:'w1'}, {id:'m15',name:'あかおに',type:'rare',world:'w1'}, {id:'m16',name:'すなかけばばぁ',type:'mob'} ],
+  gacha: [
+    {id:1, name:"YouTube延長券", rank:"s", type:"real", icon:"📺", rate:2, desc:"パパに見せてね！"},
+    {id:2, name:"おやつプラス券", rank:"s", type:"real", icon:"🍪", rate:2, desc:"特別なおやつゲット！"},
+    {id:3, name:"肩たたき券", rank:"a", type:"real", icon:"💆‍♂️", rate:8, desc:"パパにつかってね"},
+    {id:4, name:"伝説の剣", rank:"a", type:"game", icon:"⚔️", rate:8, desc:"ゲーム最強の武器！"},
+    {id:5, name:"おふろ券", rank:"b", type:"real", icon:"🛁", rate:15, desc:"おふろであそぼう"},
+    {id:6, name:"回復薬", rank:"b", type:"game", icon:"🧪", rate:15, desc:"HPかいふく"},
+    {id:301, name:"木の棒", rank:"c", type:"game", icon:"🪵", rate:25, desc:"ただのぼう"},
+    {id:7, name:"石ころ", rank:"c", type:"game", icon:"🪨", rate:25, desc:"みちばたのいし"}
+  ],
+  items: [ {id:301,type:'hand_r',name:'きのぼう',price:100,stat:{atk:1},icon:'🪵'}, {id:302,type:'hand_r',name:'てつのけん',price:500,stat:{atk:3},icon:'🗡️'}, {id:303,type:'hand_r',name:'ゆうしゃのけん',price:1500,stat:{atk:5},icon:'⚔️'}, {id:4,type:'hand_r',name:'伝説の剣',price:0,stat:{atk:10},icon:'⚔️'}, {id:102,type:'head',name:'リボン',price:200,stat:{hp:1},icon:'🎀'}, {id:103,type:'head',name:'てつのカブト',price:600,stat:{hp:2},icon:'🪖'}, {id:402,type:'hand_l',name:'てつのたて',price:400,stat:{hp:3},icon:'🛡️'}, {id:201,type:'body',name:'ぬののふく',price:300,stat:{hp:1},icon:'👕'}, {id:202,type:'body',name:'かわのよろい',price:800,stat:{hp:2},icon:'🧥'} ],
+  worlds: [
+    { id:'w1', name:'桃太郎', bg:'bg_w1.png', npc:'npc_w1.png', gTitle:'かずをかぞえる', gText:'いくつあるか かぞえるペン！', gEx:'🍎🍎 → 2', x:15, y:80 },
+    { id:'w2', name:'浦島', bg:'bg_w2.png', npc:'npc_w2.png', gTitle:'かずのじゅんばん', gText:'ぬけてる かずは なにペン？', gEx:'1, 2, ?, 4 → 3', x:40, y:75 },
+    { id:'w3', name:'さるかに', bg:'bg_w3.png', npc:'npc_w3.png', gTitle:'どっちがおおい', gText:'おおきいほうを えらぶペン！', gEx:'5 と 8 → 8', x:70, y:70 },
+    { id:'w4', name:'かぐや', bg:'bg_w4.png', npc:'npc_w4.png', gTitle:'10をまもる', gText:'あわせて10に するペン！', gEx:'10は 4と ? → 6', x:85, y:50 },
+    { id:'w5', name:'カズモン', bg:'bg_w5.png', npc:'npc_w5.png', gTitle:'たしざん', gText:'あわせると いくつペン？', gEx:'3 + 2 = 5', x:60, y:40 },
+    { id:'w6', name:'ぷに', bg:'bg_w6.png', npc:'npc_w6.png', gTitle:'ひきざん', gText:'のこりは いくつペン？', gEx:'6 - 2 = 4', x:30, y:45 },
+    { id:'w7', name:'海賊', bg:'bg_w7.png', npc:'npc_w7.png', gTitle:'おかいもの', gText:'いろいろな もんだいを とくペン！', gEx:'10円で 3円つかう → 7', x:10, y:30 },
+    { id:'w8', name:'スパイ', bg:'bg_w8.png', npc:'npc_w8.png', gTitle:'フラッシュ', gText:'きえるすうじを おぼえるペン！', gEx:'[ 7 ] → ?', x:25, y:15 },
+    { id:'w9', name:'鬼滅', bg:'bg_w9.png', npc:'npc_w9.png', gTitle:'くりさがり', gText:'10から ひいて たすペン！', gEx:'12 - 9 = 3', x:50, y:10 },
+    { id:'w10', name:'探偵', bg:'bg_w10.png', npc:'npc_w10.png', gTitle:'きまり', gText:'つぎの かずは なにペン？', gEx:'2, 4, 6, ? → 8', x:75, y:20 },
+    { id:'w11', name:'未来', bg:'bg_w11.png', npc:'npc_w11.png', gTitle:'あなうめ', gText:'? にはいる かずは？', gEx:'? + 1 = 4 → 3', x:85, y:35 },
+    { id:'w12', name:'マリオ', bg:'bg_w12.png', npc:'npc_w12.png', gTitle:'くりあがり', gText:'あわせて10を こえるペン！', gEx:'7 + 5 = 12', x:60, y:60 },
+    { id:'w13', name:'魔王', bg:'bg_w13.png', npc:'npc_w13.png', gTitle:'さいごのたたかい', gText:'ぜんぶの ちからを だすペン！', gEx:'がんばれ！', x:50, y:50 }
+  ],
+  chars: [ {file:'sister.png',name:'こころ',cutin:'cutin_kokoro.png'}, {file:'minorin.png',name:'みのり',cutin:'cutin_minori.png'} ]
+};
+</script>
+
+<div id="app-container">
+  <div id="bg-layer" class="bg-layer"></div>
+  
+  <div id="screen-title" class="screen">
+    <h1 style="color:var(--primary); font-size:2rem; margin-top:30px;">いせかい<br>けいさんクエスト</h1>
+    <p>Ver 20.1 (バトル強化版)</p>
+    <div style="display:flex; justify-content:center; gap:20px; margin:30px 0;">
+      <div onclick="GameApp.selectChar(0)" id="char-0" style="padding:10px; border:3px solid transparent;"><img src="sister.png" height="80" onerror="this.style.display='none'"><br>こころ</div>
+      <div onclick="GameApp.selectChar(1)" id="char-1" style="padding:10px; border:3px solid transparent;"><img src="minorin.png" height="80" onerror="this.style.display='none'"><br>みのり</div>
+    </div>
+    <button class="btn" onclick="GameApp.toMap()">ぼうけんを はじめる</button>
+    <div style="display:flex; width:95%; margin:auto; gap:5px;">
+      <button class="btn btn-menu" onclick="GameApp.toGacha()">🎁 ガチャ</button>
+      <button class="btn btn-menu" onclick="GameApp.toZukan()">📖 ずかん</button>
+      <button class="btn btn-menu" onclick="GameApp.toStatus()">⚔️ そうび</button>
+    </div>
+  </div>
+
+  <div id="screen-map" class="screen hidden" style="padding:0;">
+    <div style="background:rgba(0,0,0,0.7); padding:10px; display:flex; justify-content:space-between; z-index:30;">
+      <span style="font-weight:bold;">🗺️ ちず</span><span style="color:var(--gold);">💰 <span id="map-gold"></span>G</span>
+    </div>
+    <div class="map-container" style="position:relative;">
+      <div id="stage-buttons"></div>
+      <div id="map-player"><img id="map-player-img" class="map-player-img" src=""></div>
+      <img src="world_map.png" style="width:100%; height:100%; object-fit:cover;">
+      
+      <div id="stage-info-modal">
+        <h3 id="info-title" style="margin:10px 0;">ステージ名</h3>
+        <div class="stage-info-content">
+          <img id="info-enemy" style="width:60px; height:60px; object-fit:contain;">
+          <div class="stage-info-text">
+            <div id="info-type" style="color:var(--primary); font-weight:bold;"></div>
+            <div id="info-ex" style="font-size:0.8rem; color:#ccc;"></div>
+          </div>
+        </div>
+        <button class="btn" onclick="GameApp.openGuide()" style="width:80%; margin-top:10px;">しゅっぱつ！</button>
+        <button class="btn btn-menu" onclick="GameApp.closeStageInfo()" style="width:80%; margin-top:5px; background:#95a5a6; color:white;">やめる</button>
+      </div>
+    </div>
+    <button class="btn" onclick="GameApp.toTitle()" style="margin-top:10px; z-index:30;">もどる</button>
+  </div>
+
+  <div id="screen-game" class="screen hidden">
+    <div style="display:flex; justify-content:space-between; padding:8px; background:rgba(0,0,0,0.6); border-radius:10px; color:white; font-weight:bold; margin-bottom:10px;">
+      <span style="font-size:1.2rem;">❤️ HP: <span id="game-hp-ui" style="color:#ff7675;"></span></span>
+      <span id="stage-count" style="background:#f1c40f; color:#333; padding:2px 10px; border-radius:10px;">1-1</span>
+    </div>
+    
+    <div class="battle-stage">
+      <div class="hero-container">
+        <div id="battle-hero"></div>
+        <div id="pet-container" class="pet-container"><img id="pet-img" class="pet-img"></div>
+      </div>
+      <div class="enemy-side">
+        <div id="enemy-bubble" class="enemy-bubble"></div>
+        <div style="position:relative;">
+          <img id="monster-img" style="width:100%; object-fit:contain; max-height:160px; filter:drop-shadow(0 5px 5px rgba(0,0,0,0.5));">
+          <img id="hit-effect" class="hit-effect-img" src="effect_hit.png" onerror="this.style.display='none'"> 
+        </div>
+        <div class="enemy-hp-bar"><div id="enemy-hp-fill" class="hp-fill"></div></div>
+      </div>
+    </div>
+    
+    <div id="problem-area" class="problem-area"></div>
+    <div id="input-display" class="input-display"></div>
+    
+    <div class="keypad">
+      <button class="key" onclick="GameApp.input(1)">1</button><button class="key" onclick="GameApp.input(2)">2</button><button class="key" onclick="GameApp.input(3)">3</button>
+      <button class="key" onclick="GameApp.input(4)">4</button><button class="key" onclick="GameApp.input(5)">5</button><button class="key" onclick="GameApp.input(6)">6</button>
+      <button class="key" onclick="GameApp.input(7)">7</button><button class="key" onclick="GameApp.input(8)">8</button><button class="key" onclick="GameApp.input(9)">9</button>
+      <button class="key key-clear" onclick="GameApp.clearInput()">C</button>
+      <button class="key key-zero" onclick="GameApp.input(0)">0</button>
+      <div></div>
+    </div>
+  </div>
+
+  <div id="screen-gacha" class="screen hidden" style="background:#2c3e50;">
+    <h2 style="color:var(--gold); text-shadow:2px 2px 0 #000;">🎁 おうちガチャ</h2>
+    <div style="margin-bottom:20px; font-weight:bold;">所持金: <span id="gacha-gold" style="color:var(--gold);"></span> G</div>
+    <div class="gacha-machine" id="gmachine"><div class="gacha-window"><div class="gacha-capsules"></div></div><div class="gacha-handle" onclick="GameApp.drawGacha()"><div id="gacha-knob" class="gacha-knob"></div></div></div>
+    <div style="margin-top:10px;">ハンドルをタップ (300G)</div>
+    <div id="gacha-effect-layer"><div id="flash-bg" class="flash-bg"></div><div id="cutin-box" class="cutin-box"><div class="cutin-face">🐧</div><div class="cutin-msg">チャンス！</div></div></div>
+    <button class="btn btn-menu" onclick="GameApp.toTitle()" style="margin-top:auto; background:#95a5a6;">もどる</button>
+  </div>
+  <div id="gacha-result-overlay" class="hidden" onclick="this.classList.add('hidden')"><div id="gacha-result-card" class="result-card"><div id="gr-icon" style="font-size:5rem;"></div><h2 id="gr-name"></h2><p id="gr-desc" style="font-size:0.9rem; color:#666;"></p><div style="font-size:0.8rem; color:#aaa; margin-top:15px;">(タップしてとじる)</div></div></div>
+
+  <div id="pet-select-overlay" class="hidden"><h3 style="color:white;">あいぼうを えらんでね</h3><div class="pet-select-container"><div class="pet-choice" onclick="GameApp.selectPet(0)"><img src="pet_0_1.png"><br><span style="color:#ff7675">あかい</span></div><div class="pet-choice" onclick="GameApp.selectPet(1)"><img src="pet_1_1.png"><br><span style="color:#74b9ff">あおい</span></div><div class="pet-choice" onclick="GameApp.selectPet(2)"><img src="pet_2_1.png"><br><span style="color:#55efc4">みどり</span></div></div></div>
+  <div id="login-overlay" class="hidden"><div class="stamp-card"><h3>💮 スタンプ</h3><div id="stamp-grid" class="stamp-grid"></div><p id="login-msg" style="color:var(--accent);"></p><button class="btn" onclick="GameApp.closeLogin()">ぼうけんへ！</button></div></div>
+  <div id="cutin-overlay" class="hidden"><img id="cutin-img" style="height:100%;"><div id="cutin-text" style="font-size:2rem; color:white; font-weight:bold;"></div></div>
+  <div id="levelup-overlay" class="hidden" style="color:white; font-size:1.5rem; font-weight:bold; background:rgba(0,0,0,0.9);">🥚 ペットが しんか！ 🥚<div id="pet-levelup-msg" style="margin-top:20px;"></div></div>
+  <div id="drop-overlay" class="hidden" style="color:gold; font-size:1.5rem; font-weight:bold;">✨ おたからゲット！ ✨<div id="drop-item-name" style="color:white; margin-top:10px;"></div></div>
+  <div id="screen-result" class="screen hidden"><h2>クリア！</h2><div style="font-size:6rem; margin:20px;">🎉</div><p id="res-gold-msg" style="color:var(--gold); font-weight:bold;"></p><button class="btn" onclick="GameApp.returnToMap()">ちずへ</button></div>
+  <div id="screen-shop" class="screen hidden"><h2>🛒 おみせ</h2><div style="text-align:right; color:var(--gold);">おかね: <span id="shop-gold">0</span> G</div><div id="shop-list" class="shop-grid"></div><button class="btn" style="margin-top:auto;" onclick="GameApp.toMap()">もどる</button></div>
+  <div id="screen-status" class="screen hidden"><h2>⚔️ そうび</h2><div style="background:rgba(255,255,255,0.1); padding:10px; border-radius:10px; display:flex;"><div style="width:50px; margin-right:10px;"><img id="stat-pet-img" style="width:100%;"></div><div style="text-align:left;"><div id="stat-pet-name" style="font-weight:bold; color:var(--gold);"></div><div style="font-size:0.7rem;">Lv.<span id="stat-pet-lv"></span></div></div></div><div id="equip-ui-slots" style="display:grid; grid-template-columns:1fr 1fr; gap:15px; margin-top:10px;"></div><div id="equip-modal" class="hidden" style="position:absolute; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.95); padding:20px; box-sizing:border-box;"><div style="background:#fff; color:#333; height:100%; border-radius:10px; padding:15px; overflow-y:auto;"><h3 style="margin-top:0;">もちもの</h3><div id="equip-list"></div><button class="btn" style="width:100%; margin-top:15px;" onclick="document.getElementById('equip-modal').classList.add('hidden')">とじる</button></div></div><button class="btn" style="margin-top:auto;" onclick="GameApp.toMap()">もどる</button></div>
+  <div id="screen-zukan" class="screen hidden"><h2>ずかん</h2><div id="zukan-grid" class="zukan-grid"></div><button class="btn" onclick="GameApp.toTitle()">もどる</button></div>
+  
+  <div id="guide-overlay" class="hidden"><div class="guide-card"><img src="npc.png" class="guide-penta"><h3 id="guide-title"></h3><p id="guide-text" style="line-height:1.6;"></p><div id="guide-ex" class="guide-example"></div><button class="btn" style="width:100%; margin-top:15px;" onclick="GameApp.startBattle()">わかったペン！</button></div></div>
+</div>
+
+<script>
+// --- 強化版サウンド ---
+const Sound = {
+  ctx: null,
+  init() { if(!this.ctx) this.ctx = new (window.AudioContext||window.webkitAudioContext)(); this.ctx.resume(); },
+  play(t) {
+    if(!this.ctx) return; const c = this.ctx.currentTime;
+    const o = this.ctx.createOscillator(); const g = this.ctx.createGain();
+    o.connect(g); g.connect(this.ctx.destination);
+
+    if(t=='ok') { // ポチッ
+      o.frequency.setValueAtTime(600, c); o.frequency.exponentialRampToValueAtTime(1200, c+0.05);
+      g.gain.setValueAtTime(0.1, c); o.start(); o.stop(c+0.1);
+    }
+    if(t=='atk') { // ズバッ（ノイズ風）
+      o.type='sawtooth'; o.frequency.setValueAtTime(100, c); o.frequency.linearRampToValueAtTime(50, c+0.1);
+      g.gain.setValueAtTime(0.3, c); g.gain.exponentialRampToValueAtTime(0.01, c+0.2);
+      o.start(); o.stop(c+0.2);
+    }
+    if(t=='hit') { // ドカッ（重い音）
+      o.type='square'; o.frequency.setValueAtTime(80, c); o.frequency.exponentialRampToValueAtTime(10, c+0.2);
+      g.gain.setValueAtTime(0.4, c); g.gain.linearRampToValueAtTime(0, c+0.2);
+      o.start(); o.stop(c+0.2);
+    }
+    if(t=='win') { // ファンファーレ
+      [523, 659, 783, 1046, 1318, 1568].forEach((f, i) => {
+        const o2 = this.ctx.createOscillator(); const g2 = this.ctx.createGain();
+        o2.connect(g2); g2.connect(this.ctx.destination);
+        o2.type='triangle'; o2.frequency.value = f;
+        g2.gain.setValueAtTime(0.1, c + i*0.08); g2.gain.linearRampToValueAtTime(0, c + i*0.08 + 0.4);
+        o2.start(c + i*0.08); o2.stop(c + i*0.08 + 0.4);
+      });
+    }
+    if(t=='spin'){o.type='sawtooth';o.frequency.setValueAtTime(100,c);o.frequency.linearRampToValueAtTime(50,c+0.1);g.gain.setValueAtTime(0.1,c);o.start();o.stop(c+0.1)}
+    if(t=='alert'){o.type='square';o.frequency.setValueAtTime(800,c);g.gain.setValueAtTime(0.1,c);o.start();o.stop(c+0.1)}
+    if(t=='cutin'){o.type='triangle';o.frequency.setValueAtTime(1200,c);o.frequency.exponentialRampToValueAtTime(400,c+0.3);g.gain.setValueAtTime(0.3,c);o.start();o.stop(c+0.3)}
+    if(t=='rainbow'){[523,659,783,1046,1318].forEach((f,i)=>{const x=this.ctx.createOscillator(),y=this.ctx.createGain();x.connect(y);y.connect(this.ctx.destination);x.frequency.value=f;y.gain.setValueAtTime(0.1,c+i*0.1);x.start(c+i*0.1);x.stop(c+i*0.5)})}
+  }
+};
+
+const GameApp = {
+  user: { gold:100, clear:[], items:[], equip:{}, zukan:[], login:0, last:null, petExp:0, petLv:1, petType:null },
+  state: { charId:0, wIdx:0, hp:3, mHp:3, stage:1, q:null, input:'', combo:0, history:[], jamNext:false, gachaRolling:false, justCleared:false },
+
+  init() {
+    const ver = 'kokomi_v20_1';
+    const s = localStorage.getItem(ver);
+    if(s) { try{this.user=JSON.parse(s);}catch(e){this.resetData();} } else { this.resetData(); }
+    if(!this.user.items) this.user.items=[]; if(!this.user.equip) this.user.equip={};
+    if(typeof this.user.petExp==='undefined') { this.user.petExp=0; this.user.petLv=1; }
+
+    document.body.addEventListener('click', () => Sound.init(), { once: true });
+    if(this.user.petType === null) { document.getElementById('pet-select-overlay').classList.remove('hidden'); return; }
+    const today = new Date().toDateString();
+    if(this.user.last !== today) { this.user.last = today; this.user.login++; this.showLogin(); } else { this.toTitle(); }
+    this.updateCharHighlight();
+  },
+  resetData() { this.user = { gold:100, clear:[], items:[], equip:{}, zukan:[], login:0, last:null, petExp:0, petLv:1, petType:null }; },
+  save() { localStorage.setItem('kokomi_v20_1', JSON.stringify(this.user)); },
+
+  selectPet(t) { this.user.petType = t; this.save(); document.getElementById('pet-select-overlay').classList.add('hidden'); this.showLogin(); },
+  showLogin() { document.getElementById('login-msg').innerText = "ログイン 50G！"; this.user.gold+=50; this.save(); document.getElementById('login-overlay').classList.remove('hidden'); },
+  closeLogin() { document.getElementById('login-overlay').classList.add('hidden'); this.toTitle(); },
+  toTitle() { this.showScreen('screen-title'); document.getElementById('bg-layer').style.backgroundImage = ""; },
+  showScreen(id) { document.querySelectorAll('.screen, .hidden').forEach(s=>s.classList.add('hidden')); document.getElementById(id).classList.remove('hidden'); },
+  selectChar(i) { this.state.charId = i; this.updateCharHighlight(); Sound.play('ok'); },
+  updateCharHighlight() { document.getElementById('char-0').style.borderColor = this.state.charId===0?'var(--primary)':'transparent'; document.getElementById('char-1').style.borderColor = this.state.charId===1?'var(--primary)':'transparent'; },
+  getPetInfo() { const list = GameData.pets[this.user.petType || 0]; for(let i=list.length-1; i>=0; i--) if(this.user.petLv >= list[i].level) return list[i]; return list[0]; },
+
+  // --- マップ機能 ---
+  toMap() {
+    this.showScreen('screen-map'); document.getElementById('map-gold').innerText = this.user.gold;
+    const b = document.getElementById('stage-buttons'); b.innerHTML = '';
+    const p = document.getElementById('map-player');
+    const img = document.getElementById('map-player-img');
+    img.src = GameData.mapPixel;
+
+    GameData.worlds.forEach((w,i) => {
+      const lock = i>0 && !this.user.clear.includes(GameData.worlds[i-1].id);
+      b.innerHTML += `<div class="stage-point ${lock?'locked':''} ${this.user.clear.includes(w.id)?'cleared':''} ${w.id==='w13'?'boss':''}" style="top:${w.y}%; left:${w.x}%" onclick="GameApp.previewStage(${i})">${i+1}</div>`;
+    });
+    
+    let lastClearIdx = -1;
+    GameData.worlds.forEach((w, i) => { if(this.user.clear.includes(w.id)) lastClearIdx = i; });
+    let startIdx = lastClearIdx;
+    if (this.state.justCleared && lastClearIdx >= 0) startIdx = lastClearIdx; 
+    else startIdx = Math.min(lastClearIdx + 1, GameData.worlds.length - 1); 
+
+    const startW = GameData.worlds[startIdx];
+    p.style.transition = 'none'; 
+    p.style.top = startW.y + '%'; p.style.left = startW.x + '%';
+
+    if(this.state.justCleared) {
+        setTimeout(() => {
+            const nextIdx = Math.min(lastClearIdx + 1, GameData.worlds.length - 1);
+            const nextW = GameData.worlds[nextIdx];
+            p.style.transition = 'top 1s, left 1s'; 
+            p.style.top = nextW.y + '%'; p.style.left = nextW.x + '%';
+            this.state.justCleared = false; 
+        }, 300);
+    }
+  },
+
+  previewStage(i) {
+    const w = GameData.worlds[i]; this.state.wIdx = i;
+    const p = document.getElementById('map-player'); p.style.top = w.y + '%'; p.style.left = w.x + '%';
+    document.getElementById('info-title').innerText = `ステージ ${i+1}: ${w.name}`;
+    const eImg = document.getElementById('info-enemy'); eImg.src = w.npc.startsWith('npc') ? w.npc : w.npc + ".png";
+    document.getElementById('info-type').innerText = w.gTitle;
+    document.getElementById('info-ex').innerText = w.gEx;
+    document.getElementById('stage-info-modal').style.bottom = "0";
+  },
+  closeStageInfo() { document.getElementById('stage-info-modal').style.bottom = "-100%"; },
+  openGuide() {
+    document.getElementById('stage-info-modal').style.bottom = "-100%";
+    const w = GameData.worlds[this.state.wIdx];
+    document.getElementById('guide-title').innerText = w.gTitle;
+    document.getElementById('guide-text').innerText = w.gText;
+    document.getElementById('guide-ex').innerText = w.gEx;
+    document.getElementById('guide-overlay').classList.remove('hidden');
+  },
+  startBattle() { document.getElementById('guide-overlay').classList.add('hidden'); this.battleInit(); },
+
+  // --- ★バトル機能 (強化版) ---
+  battleInit() {
+    this.calcStats();
+    this.state.hp = this.state.mHp; this.state.stage = 1; this.state.combo = 0; this.state.jamNext = false; this.state.history = []; 
+    this.showScreen('screen-game');
+    document.getElementById('battle-hero').innerHTML = `<img src="${GameData.chars[this.state.charId].file}" style="width:100%;">`;
+    document.getElementById('pet-img').src = this.getPetInfo().image;
+    document.getElementById('bg-layer').style.backgroundImage = `url(${GameData.worlds[this.state.wIdx].bg})`;
+    this.nextB();
+  },
+  nextB() {
+    const w = GameData.worlds[this.state.wIdx];
+    document.getElementById('stage-count').innerText = `${this.state.wIdx+1}-${this.state.stage}`;
+    this.state.isJammer = (this.state.stage === 3 && Math.random() < 0.5);
+    let mId = (this.state.stage === 3) ? w.npc : GameData.monsters[Math.floor(Math.random()*GameData.monsters.length)].id;
+    this.state.enemyId = mId;
+    document.getElementById('monster-img').src = mId.startsWith('m')? mId+".png" : mId;
+    document.getElementById('enemy-bubble').style.opacity = 0;
+    this.state.eHp = (this.state.wIdx+1) * 2 + this.state.stage; this.state.eMax = this.state.eHp;
+    this.updateG(); this.nextQ();
+  },
+  nextQ() {
+    const w = GameData.worlds[this.state.wIdx];
+    const lv = this.state.stage; 
+    const r = n => Math.floor(Math.random()*n);
+    let q = {t:'', a:0};
+    for(let k=0; k<10; k++) {
+      const base = lv * 2; 
+      switch(w.id){
+        case 'w1': let n1 = lv===3 ? r(6)+10 : (lv===1 ? r(5)+1 : r(5)+6); q.t = "🍎".repeat(n1); q.a=n1; break;
+        case 'w2': let st=r(5)+1+base; q.t=`${st}, ${st+1}, ?, ${st+3}`; q.a=st+2; break;
+        case 'w3': let a3=r(10)+1+base, b3=r(10)+1+base; while(a3==b3)b3=r(10)+1; q.t=`おおきいのは？<br>${a3} と ${b3}`; q.a=Math.max(a3,b3); break;
+        case 'w4': let d=r(9)+1; q.t=`10は ${d} と ?`; q.a=10-d; break;
+        case 'w5': let a5=r(5)+1+lv, b5=r(5)+1+lv; q.t=`${a5} + ${b5} = ?`; q.a=a5+b5; break;
+        case 'w6': let a6=r(5)+5+base, b6=r(4)+1; q.t=`${a6} - ${b6} = ?`; q.a=a6-b6; break;
+        case 'w7': let m=r(3)+7+base, e1=r(2)+1; q.t=`お肉${m}こ。<br>${e1}こ たべた。<br>のこりは？`; q.a=m-e1; break;
+        case 'w8': let f=r(9)+1+base; q.t=`[ ${f} ]`; q.a=f; setTimeout(()=> { if(document.querySelector('.problem-text')) document.querySelector('.problem-text').innerText='?'; }, 1000); break;
+        case 'w9': let a9=10+r(5)+lv, b9=r(5)+6; while(a9-b9<1) a9++; q.t=`${a9} - ${b9} = ?`; q.a=a9-b9; break;
+        case 'w10': let st2=r(3)+1+lv, step=2; q.t=`${st2}, ${st2+step}, ${st2+step*2}, ?`; q.a=st2+step*3; break;
+        case 'w11': let ans11=r(5)+1+base, base2=r(3)+1; q.t=`? + ${base2} = ${ans11+base2}`; q.a=ans11; break;
+        case 'w12': let a12=r(5)+6+lv, b12=r(5)+5+lv; q.t=`${a12} + ${b12} = ?`; q.a=a12+b12; break;
+        default: let x=r(10)+base, y=r(x); q.t=`${x}-${y}=?`; q.a=x-y;
+      }
+      if(!this.state.history.some(h => h.t === q.t || h.a === q.a)) {
+        this.state.history.push(q); if(this.state.history.length > 3) this.state.history.shift(); break; 
+      }
+    }
+    if(this.state.jamNext) { q.t = "???"; document.getElementById('enemy-bubble').innerText="くらやみ攻撃！"; document.getElementById('enemy-bubble').style.opacity=1; }
+    this.state.jamNext = false;
+    this.state.q = q; document.getElementById('problem-area').innerHTML = `<div class="problem-text">${q.t}</div>`;
+    this.state.input = ''; document.getElementById('input-display').innerText = '';
+  },
+
+  input(n) { Sound.play('ok'); this.state.input += n; document.getElementById('input-display').innerText = this.state.input; if(parseInt(this.state.input) === this.state.q.a) this.check(); },
+  clearInput() { this.state.input = ''; document.getElementById('input-display').innerText = ''; },
+
+  // ★check関数 (演出強化版)
+  check() {
+    Sound.play('atk');
+    const hero = document.getElementById('battle-hero');
+    hero.classList.remove('hero-attack'); void hero.offsetWidth; hero.classList.add('hero-attack');
+    
+    // クリティカル判定 (20%)
+    const isCrit = Math.random() < 0.2;
+    const dmgVal = this.state.atk * (isCrit ? 2 : 1);
+
+    // ヒットストップ＆演出
+    setTimeout(() => {
+        if(Sound.play) Sound.play(isCrit ? 'win' : 'hit');
+
+        // 画面揺れ
+        const shake = isCrit ? "5px" : "2px";
+        document.body.style.transform = `translate(${shake}, ${shake})`;
+        setTimeout(() => { document.body.style.transform = `translate(-${shake}, -${shake})`; }, 40);
+        setTimeout(() => { document.body.style.transform = "translate(0, 0)"; }, 80);
+
+        // エフェクト
+        const effect = document.getElementById('hit-effect');
+        if(effect) {
+            effect.classList.remove('effect-active'); 
+            void effect.offsetWidth; 
+            effect.style.transform = isCrit ? "translate(-50%, -50%) scale(2)" : "translate(-50%, -50%) scale(1)";
+            effect.classList.add('effect-active');
+        }
+
+        // ダメージ数字
+        const dmg = document.createElement('div'); 
+        dmg.className = isCrit ? 'critical-popup' : 'damage-popup'; 
+        dmg.innerText = isCrit ? "Critical! " + dmgVal : dmgVal; 
+        dmg.style.left = '50%'; dmg.style.top = '0'; 
+        document.querySelector('.enemy-side').appendChild(dmg); 
+        setTimeout(() => dmg.remove(), 800);
+
+        // 敵リアクション
+        const mon = document.getElementById('monster-img'); 
+        mon.style.filter = "brightness(5) sepia(1) hue-rotate(-50deg)"; 
+        mon.style.transform = "scale(0.9)"; 
+        setTimeout(() => {
+            mon.style.filter = "drop-shadow(0 5px 5px rgba(0,0,0,0.5))";
+            mon.style.transform = "scale(1)";
+        }, 150);
+
+        // ペット追撃
+        if(this.user.petLv >= 1 && Math.random()<0.3) {
+            const pet = document.getElementById('pet-img');
+            pet.style.transform = "translateX(30px)";
+            setTimeout(()=>{ 
+                pet.style.transform = "translateX(0)"; 
+                this.state.eHp--; this.updateG(); 
+                if(Sound.play) Sound.play('atk'); 
+            }, 200);
+        }
+        
+        this.addPetExp(1);
+        this.state.eHp -= dmgVal; 
+        this.updateG();
+        
+        // 敵反撃 (ジャマー)
+        if(this.state.isJammer && this.state.eHp>0) {
+            this.state.jamNext = true;
+            setTimeout(() => {
+                mon.classList.add('enemy-attack-motion');
+                setTimeout(() => mon.classList.remove('enemy-attack-motion'), 200);
+                document.getElementById('screen-game').classList.add('damage-flash');
+                setTimeout(() => document.getElementById('screen-game').classList.remove('damage-flash'), 300);
+            }, 300);
+        }
+
+        setTimeout(() => {
+            if(this.state.eHp <= 0) {
+                this.checkDrop();
+                this.state.stage++; 
+                if(this.state.stage > 3) this.win(); 
+                else this.nextB();
+            } else { 
+                this.nextQ(); 
+            }
+        }, isCrit ? 800 : 500); 
+    }, 100);
+  },
+
+  // --- その他機能 ---
+  toGacha() { this.showScreen('screen-gacha'); document.getElementById('gacha-gold').innerText = this.user.gold; },
+  drawGacha() {
+    if(this.state.gachaRolling) return;
+    if(this.user.gold < 300) { alert('おかねがたりない！'); return; }
+    this.user.gold -= 300; document.getElementById('gacha-gold').innerText = this.user.gold; this.save();
+    this.state.gachaRolling = true;
+    const total = GameData.gacha.reduce((s,i)=>s+i.rate,0); let r = Math.floor(Math.random()*total); let item = GameData.gacha[GameData.gacha.length-1];
+    for(let d of GameData.gacha) { if(r < d.rate) { item = d; break; } r -= d.rate; }
+    const rand = Math.random(); let pType = 'normal';
+    if(item.rank==='s') pType = rand<0.5 ? 'rainbow' : 'cutin_gold'; else if(item.rank==='a') pType = rand<0.6 ? 'cutin_red' : 'flash_red'; else if(item.rank==='b') pType = rand<0.4 ? 'cutin_blue' : 'normal';
+    this.playGachaEffect(pType).then(() => {
+      const knob = document.getElementById('gacha-knob'); knob.style.transform = "rotate(360deg)"; let spin=0;
+      const si = setInterval(()=>{ Sound.play('spin'); spin++; if(spin>8) { clearInterval(si); knob.style.transform="rotate(0deg)"; this.showGachaResult(item); this.state.gachaRolling = false; } }, 150);
+    });
+  },
+  playGachaEffect(type) {
+    return new Promise(resolve => {
+      const flash = document.getElementById('flash-bg'); const cutin = document.getElementById('cutin-box');
+      const cFace = cutin.querySelector('.cutin-face'); const cMsg = cutin.querySelector('.cutin-msg');
+      flash.className='flash-bg'; cutin.className='cutin-box';
+      if(type==='rainbow') { Sound.play('rainbow'); flash.className='flash-bg flash-rainbow'; setTimeout(resolve, 2000); }
+      else if(type.startsWith('cutin')) { Sound.play('cutin'); cFace.innerText = type.includes('gold')?'🐲':(type.includes('red')?'🐙':'🐧'); cMsg.innerText = type.includes('gold')?'激アツ！！':(type.includes('red')?'チャンス！':'かも…？'); cMsg.style.color = type.includes('gold')?'gold':(type.includes('red')?'red':'cyan'); cutin.classList.add('cutin-active'); setTimeout(()=>{cutin.classList.remove('cutin-active'); resolve();}, 1500); }
+      else if(type==='flash_red') { Sound.play('alert'); flash.className='flash-bg flash-red'; setTimeout(resolve, 1000); } else { setTimeout(resolve, 500); }
+    });
+  },
+  showGachaResult(item) {
+    const ov = document.getElementById('gacha-result-overlay'); const card = document.getElementById('gacha-result-card');
+    document.getElementById('gr-icon').innerText = item.icon; document.getElementById('gr-name').innerText = item.name; document.getElementById('gr-desc').innerText = item.desc;
+    card.className = `result-card rank-${item.rank}`; ov.classList.remove('hidden'); Sound.play('win');
+    if(item.type==='game') { if(!this.user.items.includes(item.id)) this.user.items.push(item.id); else this.user.gold += 100; }
+    this.save();
+  },
+  addPetExp(v) { 
+    const oldP = this.getPetInfo(); this.user.petExp += v; 
+    if(this.user.petExp % 10 === 0) { 
+        this.user.petLv++; const newP = this.getPetInfo();
+        if(oldP.name !== newP.name) {
+            document.getElementById('pet-levelup-msg').innerHTML = `${oldP.name} は<br>${newP.name} に しんかした！`;
+            document.getElementById('levelup-overlay').classList.remove('hidden'); Sound.play('win'); 
+            setTimeout(()=>{document.getElementById('levelup-overlay').classList.add('hidden')},2000);
+            document.getElementById('pet-img').src = newP.image;
+        }
+    } 
+  },
+  checkDrop() { if(Math.random()<0.3) { document.getElementById('drop-item-name').innerText="100G"; document.getElementById('drop-overlay').classList.remove('hidden'); Sound.play('win'); setTimeout(()=>{document.getElementById('drop-overlay').classList.add('hidden')},1500); this.user.gold+=100; this.save(); } },
+  updateG() { document.getElementById('enemy-hp-fill').style.width = (this.state.eHp/this.state.eMax*100)+'%'; document.getElementById('game-hp-ui').innerText = "❤️".repeat(this.state.hp); },
+  win() { 
+    if(!this.user.clear.includes(GameData.worlds[this.state.wIdx].id)) this.user.clear.push(GameData.worlds[this.state.wIdx].id); 
+    this.user.gold+=100; this.save(); 
+    document.getElementById('res-gold-msg').innerText="+100G"; document.getElementById('screen-result').classList.remove('hidden'); Sound.play('win'); 
+    this.state.justCleared = true; 
+  },
+  returnToMap() { document.getElementById('screen-result').classList.add('hidden'); this.toMap(); },
+  toShop() { document.getElementById('screen-shop').classList.remove('hidden'); },
+  toStatus() { document.getElementById('screen-status').classList.remove('hidden'); const p=this.getPetInfo(); document.getElementById('stat-pet-img').src=p.image; document.getElementById('stat-pet-name').innerText=p.name; document.getElementById('stat-pet-lv').innerText=this.user.petLv; },
+  toZukan() { document.getElementById('screen-zukan').classList.remove('hidden'); },
+  calcStats() { this.state.mHp=3; this.state.atk=1; Object.values(this.user.equip).forEach(id=>{ const i=GameData.items.find(x=>x.id===id) || GameData.gacha.find(x=>x.id===id); if(i){ if(i.stat && i.stat.hp) this.state.mHp+=i.stat.hp; if(i.stat && i.stat.atk) this.state.atk+=i.stat.atk; } }); }
+};
+GameApp.init();
+</script>
+</body>
+</html>
